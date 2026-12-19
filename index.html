@@ -330,13 +330,14 @@ $('ticks').innerHTML=Array.from({length:60},(_,i)=>{const a=i/60*2*Math.PI,r1=i%
 let fired=new Set(),playing=null;
 const PRAY=['fajr','dhuhr','asr','maghrib','isha'];
 // تسجيلات المستخدم (تقول «حسب توقيت مكة المكرمة») تُستخدم عند اختيار مكة
-const USER_CLIPS=new Set(['maghrib']);
+const USER_CLIPS=new Set(['fajr','dhuhr','jumuah','asr','maghrib','isha']);
+const placeTxt=()=>isMakkah()?'حسب توقيت مكة المكرمة':'حسب التوقيت في '+(loc.level==='city'?'مدينة ':'')+$('locName').textContent;
 const isMakkah=()=>loc.cc==='SA'&&/^(Mecca|Makkah)$/.test(loc.name);
 function arVoice(){try{const v=speechSynthesis.getVoices();return v.find(x=>/^ar[-_]SA/i.test(x.lang))||v.find(x=>/^ar/i.test(x.lang))}catch(e){}}
 function say(text){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';const v=arVoice();if(v)u.voice=v;u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
 function playVoice(k,text,file){
  stopSound();
- const name=file||(USER_CLIPS.has(k)?'u_'+k:k);
+ const name=file||(USER_CLIPS.has(k)?'u_'+k+(isMakkah()?'':'_s'):k);
  playing=new Audio('voice/'+name+'.mp3');playing.play().catch(()=>say(text));
 }
 function stopSound(){try{speechSynthesis.cancel()}catch(e){}if(playing){playing.pause();playing=null}}
@@ -356,13 +357,13 @@ function checkAlarm(nowS){
  const pre=+(pref.pre||0);
  for(const k of PRAY){
   const at=times[k]*60;
-  if(nowS>=at&&nowS<at+60&&!fired.has(dayKey+k)){fired.add(dayKey+k);showToast('حان وقت دخول صلاة '+NM(k),(AR_CITY[loc.name]||$('locName').textContent)+' · '+hm(times[k]).replace(/<\/?small>/g,' '),VK(k))}
-  if(pre&&nowS>=at-pre*60&&nowS<at-pre*60+60&&!fired.has(dayKey+k+'p')){fired.add(dayKey+k+'p');showToast(`باقي ${PRE_TXT[pre]} على دخول صلاة ${NM(k)}`,'الأذان '+hm(times[k]).replace(/<\/?small>/g,' '),VK(k),VK(k)+'_'+pre)}
+  if(nowS>=at&&nowS<at+60&&!fired.has(dayKey+k)){fired.add(dayKey+k);showToast('حان الآن دخول وقت صلاة '+NM(k),placeTxt()+' · '+hm(times[k]).replace(/<\/?small>/g,' '),VK(k))}
+  if(pre&&nowS>=at-pre*60&&nowS<at-pre*60+60&&!fired.has(dayKey+k+'p')){fired.add(dayKey+k+'p');showToast(`متبقي ${PRE_TXT[pre]} على دخول وقت صلاة ${NM(k)}`,placeTxt()+' · الأذان '+hm(times[k]).replace(/<\/?small>/g,' '),VK(k),'u_pre_'+pre)}
  }
 }
 $('alOn').onclick=()=>{pref.alarm=!pref.alarm;save();alarmUI();if(pref.alarm){unlock();try{window.Notification&&Notification.permission==='default'&&Notification.requestPermission().catch(()=>{})}catch(e){}}};
 $('alPre').onchange=e=>{pref.pre=+e.target.value;save()};
-$('alTest').onclick=()=>{unlock();showToast('حان وقت دخول صلاة المغرب','تجربة التنبيه','maghrib')};
+$('alTest').onclick=()=>{unlock();let k=lastNext?lastNext.replace('+',''):'maghrib';if(k==='sunrise')k='dhuhr';showToast('حان الآن دخول وقت صلاة '+NM(k),placeTxt()+' · تجربة التنبيه',VK(k))};
 $('tX').onclick=stopToast;
 addEventListener('pointerdown',()=>{if(pref.alarm)unlock()},{once:true,passive:true});
 try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
