@@ -13,6 +13,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/favicon.png">
+<script>
+// لو المتصفح فاتح «عرض الكمبيوتر» على الجوال: نكبّر الصفحة لعرض الجوال
+(function(){function fit(){var r=document.documentElement,sw=Math.min(screen.width,screen.height>screen.width?screen.width:screen.width);var touch=navigator.maxTouchPoints>0||'ontouchstart' in window;r.style.zoom='';if(touch&&sw<900&&innerWidth>sw*1.3){r.style.zoom=(innerWidth/sw).toFixed(3)}}fit();addEventListener('resize',fit)})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
 <style>
