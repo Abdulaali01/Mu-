@@ -336,7 +336,7 @@ function arVoice(){try{const v=speechSynthesis.getVoices();return v.find(x=>/^ar
 function say(text){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';const v=arVoice();if(v)u.voice=v;u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
 function playVoice(k,text,file){
  stopSound();
- const name=file||(isMakkah()&&USER_CLIPS.has(k)?'u_'+k:k);
+ const name=file||(USER_CLIPS.has(k)?'u_'+k:k);
  playing=new Audio('voice/'+name+'.mp3');playing.play().catch(()=>say(text));
 }
 function stopSound(){try{speechSynthesis.cancel()}catch(e){}if(playing){playing.pause();playing=null}}
@@ -362,7 +362,7 @@ function checkAlarm(nowS){
 }
 $('alOn').onclick=()=>{pref.alarm=!pref.alarm;save();alarmUI();if(pref.alarm){unlock();try{window.Notification&&Notification.permission==='default'&&Notification.requestPermission().catch(()=>{})}catch(e){}}};
 $('alPre').onchange=e=>{pref.pre=+e.target.value;save()};
-$('alTest').onclick=()=>{unlock();let k=lastNext?lastNext.replace('+',''):'maghrib';if(k==='sunrise')k='dhuhr';showToast('حان وقت دخول صلاة '+NM(k),'تجربة التنبيه',VK(k))};
+$('alTest').onclick=()=>{unlock();showToast('حان وقت دخول صلاة المغرب','تجربة التنبيه','maghrib')};
 $('tX').onclick=stopToast;
 addEventListener('pointerdown',()=>{if(pref.alarm)unlock()},{once:true,passive:true});
 try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
