@@ -116,7 +116,9 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
   <div><label for="alPre">تنبيه قبل الصلاة</label><select id="alPre"><option value="0">لا، وقت الأذان فقط</option><option value="5">قبلها بـ 5 دقائق</option><option value="10">قبلها بـ 10 دقائق</option><option value="15">قبلها بـ 15 دقيقة</option><option value="30">قبلها بـ 30 دقيقة</option></select></div>
   <button id="alTest" class="ghost">تجربة الصوت</button>
  </div>
- <p class="meta">التنبيه يعمل ما دامت الصفحة مفتوحة.</p>
+ <p class="meta" id="webNote">التنبيه يعمل ما دامت الصفحة مفتوحة.</p>
+ <a class="apk" id="apkLink" href="mawaqit.apk" hidden>حمّل تطبيق الأندرويد — التنبيه يشتغل حتى والجوال مقفل</a>
+ <div class="perms" id="perms" hidden><h3>أذونات التنبيه</h3><div id="permList"></div></div>
  <p class="meta" id="meta"></p>
 </main>
 
@@ -132,6 +134,13 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
 .vrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .vrow b{width:4.5em;flex:none}.vrow small{flex:1;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vrow button{min-height:44px;min-width:44px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:700;flex:none}
+.apk{display:block;margin-top:12px;padding:14px;border-radius:14px;background:var(--hero);color:#f4efe2;text-align:center;font-weight:800;text-decoration:none}
+.perms{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.perms h3{font-size:16px;margin-bottom:6px}
+.prow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.prow span{flex:1}.prow small{display:block;color:var(--mute);font-size:13px}
+.prow i{font-style:normal;font-weight:800}.prow .ok{color:#2e7d32}
+.prow button{min-height:44px;padding:0 14px;border-radius:12px;border:0;background:var(--acc);color:var(--accInk);font-weight:800}
 .ghost{min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:700}
 .toast{position:fixed;top:12px;inset-inline:12px;max-width:540px;margin:auto;z-index:20;background:var(--acc);color:var(--accInk);border-radius:18px;padding:16px;display:none;align-items:center;gap:12px;box-shadow:0 12px 30px #00000055}
 .toast.show{display:flex;animation:pop .3s ease}
@@ -179,9 +188,10 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
 
 <script>
 // تثبيت التطبيق
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+const NATIVE=window.AndroidBridge;
+if(!NATIVE&&'serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 let deferredInstall=null;
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;document.getElementById('install').hidden=false});
+addEventListener('beforeinstallprompt',e=>{if(NATIVE)return;e.preventDefault();deferredInstall=e;document.getElementById('install').hidden=false});
 addEventListener('appinstalled',()=>{document.getElementById('install').hidden=true});
 document.getElementById('install').onclick=async()=>{if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;document.getElementById('install').hidden=true};
 {
@@ -287,8 +297,8 @@ function compute(){
  const now=new Date(),w=wall(zone,now);
  dayKey=w.year+'-'+w.month+'-'+w.day;
  isFri=new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:zone}).format(now)==='Fri';
- const mk=pref.method||C_METHOD[loc.cc]||'MWL';
- const af=+(pref.asr||(HANAFI.has(loc.cc)?2:1));
+ const mk=curMk=pref.method||C_METHOD[loc.cc]||'MWL';
+ const af=curAf=+(pref.asr||(HANAFI.has(loc.cc)?2:1));
  $('method').value=mk;$('asr').value=af;
  let ram=false;try{ram=+new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{month:'numeric',timeZone:zone}).format(now)===9}catch(e){}
  const tz=offsetOf(zone,now);
@@ -300,6 +310,7 @@ function compute(){
  $('meta').textContent=`المنطقة الزمنية: ${zone} (UTC${tz>=0?'+':''}${tz}) · الإحداثيات ${loc.lat.toFixed(2)}، ${loc.lng.toFixed(2)} · الأوقات محسوبة فلكيًا وقد تختلف دقيقة أو دقيقتين عن التقويم الرسمي.`;
  locLabels();
  lastNext=null;tick();
+ nativeSchedule();
 }
 
 let lastNext=null;
@@ -357,7 +368,7 @@ function showToast(title,sub,k,file){
 }
 function stopToast(){$('toast').classList.remove('show');stopSound()}
 function checkAlarm(nowS){
- if(!pref.alarm)return;
+ if(!pref.alarm||NATIVE)return;
  const pre=+(pref.pre||0);
  for(const k of PRAY){
   const at=times[k]*60;
@@ -365,12 +376,45 @@ function checkAlarm(nowS){
   if(pre&&nowS>=at-pre*60&&nowS<at-pre*60+60&&!fired.has(dayKey+k+'p')){fired.add(dayKey+k+'p');showToast(`متبقي ${PRE_TXT[pre]} على دخول وقت صلاة ${NM(k)}`,placeTxt()+' · الأذان '+hm(times[k]).replace(/<\/?small>/g,' '),VK(k),'u_pre_'+pre)}
  }
 }
-$('alOn').onclick=()=>{pref.alarm=!pref.alarm;save();alarmUI();if(pref.alarm){unlock();try{window.Notification&&Notification.permission==='default'&&Notification.requestPermission().catch(()=>{})}catch(e){}}};
-$('alPre').onchange=e=>{pref.pre=+e.target.value;save()};
+$('alOn').onclick=()=>{pref.alarm=!pref.alarm;save();alarmUI();nativeSchedule();if(pref.alarm){unlock();try{window.Notification&&Notification.permission==='default'&&Notification.requestPermission().catch(()=>{})}catch(e){}}};
+$('alPre').onchange=e=>{pref.pre=+e.target.value;save();nativeSchedule()};
 $('alTest').onclick=()=>{unlock();let k=lastNext?lastNext.replace('+',''):'maghrib';if(k==='sunrise')k='dhuhr';showToast('حان الآن دخول وقت صلاة '+NM(k),placeTxt()+' · تجربة التنبيه',VK(k))};
 $('tX').onclick=stopToast;
 addEventListener('pointerdown',()=>{if(pref.alarm)unlock()},{once:true,passive:true});
 try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+// ===== التطبيق (أندرويد): جدولة التنبيهات في منبّه الجوال =====
+let curMk='MWL',curAf=1;
+function nativeSchedule(){
+ if(!NATIVE||!times)return;
+ try{
+ if(!pref.alarm){NATIVE.schedule('[]');return}
+ const ev=[],pre=+(pref.pre||0),start=new Date(),place=placeTxt();
+ for(let i=0;i<30;i++){
+  const d=new Date(start.getTime()+i*86400000),w=wall(zone,d),tz=offsetOf(zone,d);
+  let ram=false;try{ram=+new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{month:'numeric',timeZone:zone}).format(d)===9}catch(e){}
+  const t=calc(w.year,w.month,w.day,loc.lat,loc.lng,tz,curMk,curAf,ram);
+  const fri=new Date(Date.UTC(w.year,w.month-1,w.day)).getUTCDay()===5;
+  for(const k of PRAY){
+   const key=k==='dhuhr'&&fri?'jumuah':k,nm=k==='dhuhr'&&fri?'الجمعة':NAMES[k];
+   const at=Date.UTC(w.year,w.month-1,w.day)+t[k]*60000-tz*3600000;
+   ev.push({at,title:'حان الآن دخول وقت صلاة '+nm,body:place+' · '+hm(t[k]).replace(/<\/?small>/g,' '),sound:'u_'+key+(isMakkah()?'':'_s')});
+   if(pre)ev.push({at:at-pre*60000,title:`متبقي ${PRE_TXT[pre]} على دخول وقت صلاة ${nm}`,body:place+' · الأذان '+hm(t[k]).replace(/<\/?small>/g,' '),sound:'u_pre_'+pre});
+  }
+ }
+ NATIVE.schedule(JSON.stringify(ev.filter(e=>e.at>Date.now())));
+ }catch(e){}
+}
+const PERMS=[['notif','الإشعارات','عشان يطلع التنبيه ويشتغل الصوت'],['exact','المنبّه في وقته بالضبط','عشان التنبيه ما يتأخر'],['full','الظهور على شاشة القفل','تشتغل الشاشة ويطلع التنبيه وهي مقفلة'],['battery','العمل في الخلفية','عشان الجوال ما يوقف التطبيق وهو مقفل']];
+function drawPerms(){
+ if(!NATIVE)return;
+ let st={};try{st=JSON.parse(NATIVE.status())}catch(e){}
+ $('permList').innerHTML=PERMS.map(([k,t,d])=>`<div class="prow"><span><b>${t}</b><small>${d}</small></span>${st[k]?'<i class="ok">✓ مفعّل</i>':`<button data-perm="${k}">تفعيل</button>`}</div>`).join('');
+}
+if(NATIVE){
+ $('perms').hidden=false;$('webNote').hidden=true;drawPerms();
+ $('permList').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.perm;if(k)NATIVE.openSetting(k)});
+ window.onNativeResume=()=>{drawPerms();nativeSchedule()};
+}else if(/Android/i.test(navigator.userAgent)){$('apkLink').hidden=false}
 alarmUI();
 
 $('method').innerHTML=Object.entries(METHODS).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');

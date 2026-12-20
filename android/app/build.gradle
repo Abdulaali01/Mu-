@@ -1,0 +1,48 @@
+plugins { id 'com.android.application' }
+
+def webRoot = rootProject.projectDir.parentFile
+def genAssets = layout.buildDirectory.dir("gen/assets")
+def genRes = layout.buildDirectory.dir("gen/res")
+
+tasks.register('copyWeb', Copy) {
+    from(webRoot) { include 'index.html', 'manifest.webmanifest', 'data/**', 'icons/**', 'voice/**' }
+    into genAssets.map { it.dir('www') }
+}
+tasks.register('copySounds', Copy) {
+    from(new File(webRoot, 'voice')) { include 'u_*.mp3' }
+    into genRes.map { it.dir('raw') }
+}
+
+android {
+    namespace 'com.abdulaali.mawaqit'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.abdulaali.mawaqit'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    // مفتاح التوقيع محفوظ خارج المستودع (keystore.properties) ولا يُرفع
+    def ksFile = rootProject.file('keystore.properties')
+    def ks = new Properties()
+    if (ksFile.exists()) ks.load(new FileInputStream(ksFile))
+    signingConfigs {
+        release {
+            if (ks['storeFile']) {
+                storeFile file(ks['storeFile'])
+                storePassword ks['storePassword']
+                keyAlias ks['keyAlias']
+                keyPassword ks['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.release }
+    }
+    sourceSets { main { assets.srcDirs += genAssets.get().asFile; res.srcDirs += genRes.get().asFile } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+preBuild.dependsOn copyWeb, copySounds
+
+dependencies { implementation 'androidx.webkit:webkit:1.11.0' }
