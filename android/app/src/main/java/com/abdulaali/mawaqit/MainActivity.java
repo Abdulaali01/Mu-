@@ -20,6 +20,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -120,6 +123,38 @@ public class MainActivity extends Activity {
                 Scheduler.prefs(MainActivity.this).edit().putString("lib", a.toString()).apply();
                 return "ok";
             } catch (Exception e) { return "err"; }
+        }
+
+        @JavascriptInterface
+        public void download(String url, String id, String name, String src) {
+            new Thread(() -> {
+                boolean ok = false;
+                try {
+                    if (!url.startsWith("https://raw.githubusercontent.com/") || !id.matches("[A-Za-z0-9_]+")) throw new Exception("bad");
+                    File dir = new File(getFilesDir(), "sounds");
+                    dir.mkdirs();
+                    File out = new File(dir, id);
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(30000);
+                    if (c.getResponseCode() != 200) throw new Exception("http");
+                    try (InputStream in = c.getInputStream(); FileOutputStream o = new FileOutputStream(out)) {
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                    }
+                    synchronized (MainActivity.this) {
+                        JSONArray a = lib();
+                        a.put(new JSONObject().put("id", id).put("name", name).put("src", src));
+                        Scheduler.prefs(MainActivity.this).edit().putString("lib", a.toString()).commit();
+                    }
+                    ok = true;
+                } catch (Exception e) {
+                    new File(new File(getFilesDir(), "sounds"), id).delete();
+                }
+                final String js = "window.onSoundSaved&&onSoundSaved(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(src) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            }).start();
         }
 
         @JavascriptInterface

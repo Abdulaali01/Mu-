@@ -125,7 +125,9 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
   <p class="hint">أضف أذان أو أي صوت من جوالك، وبعدها اضغط على اسم أي صلاة فوق واختر له الصوت.</p>
   <div id="libList"></div>
   <label class="addsnd" for="libFile">+ إضافة صوت من جوالك</label><input type="file" id="libFile" accept="audio/*" hidden>
-  <a class="dl" href="https://commons.wikimedia.org/w/index.php?search=adhan&amp;title=Special:MediaSearch&amp;type=audio" target="_blank" rel="noopener">تحميل أصوات أذان من الإنترنت ↗</a>
+  <h3 class="cat">أذانات جاهزة للتنزيل</h3>
+  <p class="hint">اسمع أي أذان من ▶، واضغط «تنزيل» عشان يدخل مكتبتك ويصير تقدر تختاره لأي صلاة. يحتاج إنترنت وقت التنزيل بس.</p>
+  <div id="catList"></div>
   <p class="hint" id="libMsg"></p>
  </div>
  <p class="meta" id="webNote">التنبيه يعمل ما دامت الصفحة مفتوحة.</p>
@@ -186,6 +188,9 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
 .lrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .lrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lrow small{color:var(--mute);font-size:12px}
+.cat{margin-top:18px}
+.dlb{min-height:44px;padding:0 14px;border-radius:12px;border:0;background:var(--acc);color:var(--accInk);font-weight:800;flex:none}
+.got{color:#2e7d32;font-weight:800;font-size:14px;flex:none}
 .addsnd,.dl{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:10px;border-radius:12px;font-weight:800;text-decoration:none;cursor:pointer}
 .addsnd{background:var(--hero);color:#f4efe2}.dl{border:1px solid var(--line);color:var(--ink)}
 .ghost{min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:700}
@@ -494,8 +499,8 @@ async function loadLib(){
  if(NATIVE&&NATIVE.listSounds){try{SND.list=JSON.parse(NATIVE.listSounds())}catch(e){SND.list=[]}}
  else{try{webLib=(await idb('readonly',st=>st.get('lib')))||[]}catch(e){webLib=[]}
   for(const u of Object.values(SND.urls))URL.revokeObjectURL(u);SND.urls={};
-  for(const x of webLib)SND.urls[x.id]=URL.createObjectURL(x.blob);SND.list=webLib.map(x=>({id:x.id,name:x.name}))}
- drawLib();drawIq();drawRows();
+  for(const x of webLib)SND.urls[x.id]=URL.createObjectURL(x.blob);SND.list=webLib.map(x=>({id:x.id,name:x.name,src:x.src}))}
+ drawLib();drawIq();drawRows();drawCat();
 }
 function drawLib(){
  $('libList').innerHTML=`<div class="lrow"><span>صوتك (المذيع) <small>· مدمج</small></span><button class="pl" data-lplay="" aria-label="تشغيل">▶</button></div>`+
@@ -519,6 +524,28 @@ $('libFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   $('libMsg').textContent='تمت إضافة «'+name+'» — اضغط اسم أي صلاة فوق واختره لها.';await loadLib();
  }catch(err){$('libMsg').textContent='تعذّرت إضافة الملف، جرّب ملف mp3'}
 };
+// ===== أذانات جاهزة للتنزيل =====
+const ADHAN_BASE='https://raw.githubusercontent.com/abodehq/Athan-MP3/master/Sounds/';
+const CATALOG=[['Athan Makkah','أذان الحرم المكي'],['Athan Mishary Alafasi','مشاري العفاسي'],['Athan Nasser Alqatami','ناصر القطامي'],
+ ['Athan Mansoor Az-Zahrani','منصور الزهراني'],['Athan Majed Al-hamathani','ماجد الحمثاني'],['Athan Hamad Deghreri','حمد الدغريري'],
+ ['Athan Hamdan Almalki','حمدان المالكي'],['Athan Ibrahim Al-Arkani','إبراهيم الأركاني'],['Athan Abed Albase6','عبد الباسط عبد الصمد'],
+ ['Athan Mohammad Ref3at','محمد رفعت'],['Athan Mohammad Almenshawy','محمد صديق المنشاوي'],['Athan Ahmad Nuyne3','أحمد نعينع'],
+ ['Athan Suhaib Khatba','صهيب خطبا'],['Athan Al-fajer - Malek chebae','أذان الفجر — مالك شيبة']];
+const catUrl=f=>ADHAN_BASE+encodeURIComponent(f)+'.mp3';
+const busy=new Set();
+function drawCat(){
+ $('catList').innerHTML=CATALOG.map(([f,n],i)=>{const have=SND.list.some(x=>x.src===f);
+  return`<div class="lrow"><span>${esc(n)}</span><button class="pl" data-cplay="${i}" aria-label="استماع">▶</button>${have?'<i class="got">✓ في مكتبتك</i>':busy.has(f)?'<i class="got">جاري التنزيل…</i>':`<button class="dlb" data-cdl="${i}">تنزيل</button>`}</div>`}).join('');
+}
+$('catList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.cplay!=null){unlock();const was=b.dataset.on;stopSound();$('catList').querySelectorAll('[data-on]').forEach(x=>{delete x.dataset.on;x.textContent='▶'});if(was)return;
+  playing=new Audio(catUrl(CATALOG[+d.cplay][0]));playing.play().catch(()=>{$('libMsg').textContent='تعذّر التشغيل — تأكد من الإنترنت'});b.dataset.on=1;b.textContent='■';return}
+ if(d.cdl!=null){const [f,n]=CATALOG[+d.cdl],id='a'+Date.now();busy.add(f);drawCat();
+  if(NATIVE&&NATIVE.download){NATIVE.download(catUrl(f),id,n,f);return}
+  try{const res=await fetch(catUrl(f));if(!res.ok)throw 0;const blob=await res.blob();webLib.push({id,name:n,src:f,blob});await idb('readwrite',st=>st.put(webLib,'lib'));window.onSoundSaved(id,true,f)}
+  catch(err){window.onSoundSaved(id,false,f)}}
+});
+window.onSoundSaved=async(id,ok,f)=>{busy.delete(f);$('libMsg').textContent=ok?'تم التنزيل ✓ — اضغط اسم أي صلاة فوق واختره لها.':'تعذّر التنزيل — تأكد من الإنترنت وجرّب مرة ثانية';await loadLib()};
 loadLib();
 const PERMS=[['notif','الإشعارات','عشان يطلع التنبيه ويشتغل الصوت'],['exact','المنبّه في وقته بالضبط','عشان التنبيه ما يتأخر'],['full','الظهور على شاشة القفل','تشتغل الشاشة ويطلع التنبيه وهي مقفلة'],['battery','العمل في الخلفية','عشان الجوال ما يوقف التطبيق وهو مقفل']];
 function drawPerms(){
