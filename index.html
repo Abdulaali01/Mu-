@@ -116,6 +116,12 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
   <div><label for="alPre">تنبيه قبل الصلاة</label><select id="alPre"><option value="0">لا، وقت الأذان فقط</option><option value="5">قبلها بـ 5 دقائق</option><option value="10">قبلها بـ 10 دقائق</option><option value="15">قبلها بـ 15 دقيقة</option><option value="30">قبلها بـ 30 دقيقة</option></select></div>
   <button id="alTest" class="ghost">تجربة الصوت</button>
  </div>
+ <div class="tune">
+  <h3>ضبط كل صلاة</h3>
+  <p class="hint">شغّل أو طفّ التنبيه لكل صلاة، وزِد أو أنقص دقائق إذا الوقت يختلف عن مسجدك.</p>
+  <div id="tuneList"></div>
+  <label class="iqsw"><input type="checkbox" id="iqOn"><span><b>تنبيه وقت الإقامة</b><small>تنبيه ثاني بعد الأذان بعدد الدقائق اللي تختاره</small></span></label>
+ </div>
  <p class="meta" id="webNote">التنبيه يعمل ما دامت الصفحة مفتوحة.</p>
  <a class="apk" id="apkLink" href="mawaqit.apk" hidden>حمّل تطبيق الأندرويد — التنبيه يشتغل حتى والجوال مقفل</a>
  <div class="perms" id="perms" hidden><h3>أذونات التنبيه</h3><div id="permList"></div></div>
@@ -141,6 +147,21 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
 .prow span{flex:1}.prow small{display:block;color:var(--mute);font-size:13px}
 .prow i{font-style:normal;font-weight:800}.prow .ok{color:#2e7d32}
 .prow button{min-height:44px;padding:0 14px;border-radius:12px;border:0;background:var(--acc);color:var(--accInk);font-weight:800}
+.tune{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.tune h3{font-size:16px}.hint{font-size:13px;color:var(--mute);margin:2px 0 6px}
+.trow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.trow>b{flex:1;font-size:16px}
+.bell{min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;display:grid;place-items:center;color:var(--mute)}
+.bell[aria-pressed=true]{background:var(--hero);color:var(--acc);border-color:var(--hero)}
+.adj{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.adj button{min-width:44px;min-height:44px;border:0;background:none;font-size:20px;font-weight:800}
+.adj span{min-width:4.2em;text-align:center;font-size:14px;font-weight:700}
+.iqrow{width:100%;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.iqrow select{min-height:40px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:4px 8px}
+.iqsw{display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);cursor:pointer}
+.iqsw input{width:24px;height:24px;accent-color:var(--hero);flex:none}
+.iqsw small{display:block;color:var(--mute);font-size:13px}
+.gps{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-top:8px;border-radius:12px;border:0;background:var(--acc);color:var(--accInk);font-weight:800}
 .ghost{min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:700}
 .toast{position:fixed;top:12px;inset-inline:12px;max-width:540px;margin:auto;z-index:20;background:var(--acc);color:var(--accInk);border-radius:18px;padding:16px;display:none;align-items:center;gap:12px;box-shadow:0 12px 30px #00000055}
 .toast.show{display:flex;animation:pop .3s ease}
@@ -181,6 +202,7 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
    <div class="bar"><h2 id="sheetT">اختر الموقع</h2><button class="ib" id="close" aria-label="إغلاق">✕</button></div>
    <div class="crumbs" id="crumbs"></div>
    <input id="q" type="search" placeholder="ابحث عن دولة…" autocomplete="off">
+   <button class="gps" id="gps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span id="gpsTxt">استخدم موقعي الحالي</span></button>
   </div>
   <div class="res" id="res"></div>
  </div>
@@ -222,6 +244,8 @@ const D=Math.PI/180,sin=d=>Math.sin(d*D),cos=d=>Math.cos(d*D),tan=d=>Math.tan(d*
  fix=(a,b)=>{a=a-b*Math.floor(a/b);return a<0?a+b:a};
 function julian(y,m,d){if(m<=2){y--;m+=12}const A=Math.floor(y/100),B=2-A+Math.floor(A/4);return Math.floor(365.25*(y+4716))+Math.floor(30.6001*(m+1))+d+B-1524.5}
 function sunPos(jd){const n=jd-2451545,g=fix(357.529+.98560028*n,360),q=fix(280.459+.98564736*n,360),L=fix(q+1.915*sin(g)+.02*sin(2*g),360),e=23.439-.00000036*n,RA=fix(atan2(cos(e)*sin(L),cos(L))/15,24);return{decl:asin(sin(e)*sin(L)),eqt:q/15-RA}}
+const ADJ=k=>+((pref.adj||{})[k]||0);
+function calcA(...a){const t=calc(...a);for(const k in t)t[k]=((t[k]+ADJ(k))%1440+1440)%1440;return t}
 function calc(y,m,d,lat,lng,tz,mk,asrF,ramadan){
  const M=METHODS[mk],jd=julian(y,m,d)-lng/(15*24);
  let isha=M[2];if(isha==='90m'&&ramadan&&mk==='UQ')isha='120m';
@@ -302,9 +326,9 @@ function compute(){
  $('method').value=mk;$('asr').value=af;
  let ram=false;try{ram=+new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{month:'numeric',timeZone:zone}).format(now)===9}catch(e){}
  const tz=offsetOf(zone,now);
- times=calc(w.year,w.month,w.day,loc.lat,loc.lng,tz,mk,af,ram);
+ times=calcA(w.year,w.month,w.day,loc.lat,loc.lng,tz,mk,af,ram);
  const tm=new Date(Date.UTC(w.year,w.month-1,w.day+1));
- tomorrowFajr=calc(tm.getUTCFullYear(),tm.getUTCMonth()+1,tm.getUTCDate(),loc.lat,loc.lng,tz,mk,af,ram).fajr;
+ tomorrowFajr=calcA(tm.getUTCFullYear(),tm.getUTCMonth()+1,tm.getUTCDate(),loc.lat,loc.lng,tz,mk,af,ram).fajr;
  $('greg').textContent=new Intl.DateTimeFormat('ar',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:zone}).format(now);
  try{$('hijri').textContent=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric',timeZone:zone}).format(now)}catch(e){$('hijri').textContent=''}
  $('meta').textContent=`المنطقة الزمنية: ${zone} (UTC${tz>=0?'+':''}${tz}) · الإحداثيات ${loc.lat.toFixed(2)}، ${loc.lng.toFixed(2)} · الأوقات محسوبة فلكيًا وقد تختلف دقيقة أو دقيقتين عن التقويم الرسمي.`;
@@ -351,7 +375,7 @@ const isMakkah=()=>loc.cc==='SA'&&/^(Mecca|Makkah)$/.test(loc.name);
 function arVoice(){try{const v=speechSynthesis.getVoices();return v.find(x=>/^ar[-_]SA/i.test(x.lang))||v.find(x=>/^ar/i.test(x.lang))}catch(e){}}
 function say(text){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';const v=arVoice();if(v)u.voice=v;u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
 function playVoice(k,text,file){
- stopSound();
+ stopSound();if(file==='none')return;
  const name=file||(USER_CLIPS.has(k)?'u_'+k+(isMakkah()?'':'_s'):k);
  playing=new Audio('voice/'+name+'.mp3');playing.play().catch(()=>say(text));
 }
@@ -371,7 +395,9 @@ function checkAlarm(nowS){
  if(!pref.alarm||NATIVE)return;
  const pre=+(pref.pre||0);
  for(const k of PRAY){
+  if((pref.off||{})[k])continue;
   const at=times[k]*60;
+  if(pref.iq){const ia=at+IQM(k)*60;if(nowS>=ia&&nowS<ia+60&&!fired.has(dayKey+k+'i')){fired.add(dayKey+k+'i');showToast('حان وقت إقامة صلاة '+NM(k),placeTxt(),null,'none')}}
   if(nowS>=at&&nowS<at+60&&!fired.has(dayKey+k)){fired.add(dayKey+k);showToast('حان الآن دخول وقت صلاة '+NM(k),placeTxt()+' · '+hm(times[k]).replace(/<\/?small>/g,' '),VK(k))}
   if(pre&&nowS>=at-pre*60&&nowS<at-pre*60+60&&!fired.has(dayKey+k+'p')){fired.add(dayKey+k+'p');showToast(`متبقي ${PRE_TXT[pre]} على دخول وقت صلاة ${NM(k)}`,placeTxt()+' · الأذان '+hm(times[k]).replace(/<\/?small>/g,' '),VK(k),'u_pre_'+pre)}
  }
@@ -384,26 +410,35 @@ addEventListener('pointerdown',()=>{if(pref.alarm)unlock()},{once:true,passive:t
 try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
 // ===== التطبيق (أندرويد): جدولة التنبيهات في منبّه الجوال =====
 let curMk='MWL',curAf=1;
+const IQD={fajr:25,dhuhr:20,asr:20,maghrib:10,isha:20};
+const IQM=k=>+((pref.iqm||{})[k]??IQD[k]);
 function nativeSchedule(){
  if(!NATIVE||!times)return;
  try{
- if(!pref.alarm){NATIVE.schedule('[]');return}
- const ev=[],pre=+(pref.pre||0),start=new Date(),place=placeTxt();
- for(let i=0;i<30;i++){
-  const d=new Date(start.getTime()+i*86400000),w=wall(zone,d),tz=offsetOf(zone,d);
-  let ram=false;try{ram=+new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{month:'numeric',timeZone:zone}).format(d)===9}catch(e){}
-  const t=calc(w.year,w.month,w.day,loc.lat,loc.lng,tz,curMk,curAf,ram);
-  const fri=new Date(Date.UTC(w.year,w.month-1,w.day)).getUTCDay()===5;
-  for(const k of PRAY){
-   const key=k==='dhuhr'&&fri?'jumuah':k,nm=k==='dhuhr'&&fri?'الجمعة':NAMES[k];
-   const at=Date.UTC(w.year,w.month-1,w.day)+t[k]*60000-tz*3600000;
-   ev.push({at,title:'حان الآن دخول وقت صلاة '+nm,body:place+' · '+hm(t[k]).replace(/<\/?small>/g,' '),sound:'u_'+key+(isMakkah()?'':'_s')});
-   if(pre)ev.push({at:at-pre*60000,title:`متبقي ${PRE_TXT[pre]} على دخول وقت صلاة ${nm}`,body:place+' · الأذان '+hm(t[k]).replace(/<\/?small>/g,' '),sound:'u_pre_'+pre});
-  }
- }
- NATIVE.schedule(JSON.stringify(ev.filter(e=>e.at>Date.now())));
+  const M=METHODS[curMk],adj={},iqm={},off={};
+  for(const k of PRAY){adj[k]=ADJ(k);iqm[k]=IQM(k);off[k]=!!(pref.off||{})[k]}
+  const cfg={enabled:!!pref.alarm,lat:loc.lat,lng:loc.lng,zone,fajr:M[1],isha:typeof M[2]==='string'?null:M[2],ishaMin:typeof M[2]==='string'?parseFloat(M[2]):0,
+   maghrib:M[3]||null,uq:curMk==='UQ',asr:curAf,adj,off,pre:+(pref.pre||0),iq:!!pref.iq,iqm,makkah:isMakkah(),place:placeTxt()};
+  (NATIVE.configure||NATIVE.schedule).call(NATIVE,JSON.stringify(cfg));
  }catch(e){}
 }
+// ===== ضبط كل صلاة =====
+const BELL='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></svg>';
+function drawTune(){
+ const iq=!!pref.iq;$('iqOn').checked=iq;
+ $('tuneList').innerHTML=PRAY.map(k=>{const on=!(pref.off||{})[k],a=ADJ(k);
+  return`<div class="trow"><b>${NAMES[k]}</b><button class="bell" data-bell="${k}" aria-pressed="${on}" aria-label="تنبيه ${NAMES[k]}">${BELL}</button>
+  <div class="adj"><button data-adj="${k}" data-d="-1" aria-label="أنقص دقيقة">−</button><span><b class="num">${a>0?'+':''}${a}</b> د</span><button data-adj="${k}" data-d="1" aria-label="زِد دقيقة">+</button></div>
+  ${iq?`<div class="iqrow">الإقامة بعد الأذان: <select data-iq="${k}">${[5,10,15,20,25,30,35,40,45].map(n=>`<option ${n===IQM(k)?'selected':''}>${n}</option>`).join('')}</select> دقيقة</div>`:''}</div>`}).join('');
+}
+$('tuneList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.bell){const k=b.dataset.bell;pref.off={...(pref.off||{}),[k]:!(pref.off||{})[k]}}
+ else if(b.dataset.adj){const k=b.dataset.adj;pref.adj={...(pref.adj||{}),[k]:Math.max(-30,Math.min(30,ADJ(k)+ +b.dataset.d))}}
+ else return;
+ save();drawTune();compute()});
+$('tuneList').addEventListener('change',e=>{const k=e.target.dataset.iq;if(!k)return;pref.iqm={...(pref.iqm||{}),[k]:+e.target.value};save();nativeSchedule()});
+$('iqOn').onchange=e=>{pref.iq=e.target.checked;save();drawTune();nativeSchedule()};
+drawTune();
 const PERMS=[['notif','الإشعارات','عشان يطلع التنبيه ويشتغل الصوت'],['exact','المنبّه في وقته بالضبط','عشان التنبيه ما يتأخر'],['full','الظهور على شاشة القفل','تشتغل الشاشة ويطلع التنبيه وهي مقفلة'],['battery','العمل في الخلفية','عشان الجوال ما يوقف التطبيق وهو مقفل']];
 function drawPerms(){
  if(!NATIVE)return;
@@ -464,6 +499,30 @@ async function draw(){
 }
 
 function choose(n){loc=n;save();closeSheet();compute()}
+// ===== موقعي الحالي =====
+const dist=(a,b,c,d)=>{const x=(d-b)*Math.cos((a+c)/2*Math.PI/180),y=c-a;return x*x+y*y};
+$('gps').onclick=()=>{
+ const t=$('gpsTxt');
+ if(!navigator.geolocation){t.textContent='الجهاز ما يدعم تحديد الموقع';return}
+ t.textContent='جاري تحديد موقعك…';
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  const lat=pos.coords.latitude,lng=pos.coords.longitude;
+  let tzName='';try{tzName=Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){}
+  let cands=COUNTRIES.filter(c=>(c[4]||[]).some(z=>z[0]===tzName));
+  if(!cands.length)cands=[...COUNTRIES].sort((a,b)=>dist(lat,lng,a[2],a[3])-dist(lat,lng,b[2],b[3])).slice(0,3);
+  let best=null;
+  for(const c of cands.slice(0,6)){
+   try{const d=await loadCountry(c[0]);
+    for(const x of d.c){const dd=dist(lat,lng,x[2],x[3]);if(!best||dd<best.d)best={d:dd,cc:c[0],city:x,data:d}}
+    if(!d.c.length)for(const x of d.s){const dd=dist(lat,lng,x[2],x[3]);if(!best||dd<best.d)best={d:dd,cc:c[0],st:x}}
+   }catch(e){}
+  }
+  t.textContent='استخدم موقعي الحالي';
+  if(!best){choose({cc:cands[0][0],level:'country',name:cands[0][1],lat,lng});return}
+  if(best.city){const s=best.data.s.find(x=>x[1]===best.city[1]);choose({cc:best.cc,st:best.city[1],stName:s?s[0]:'',level:'city',name:best.city[0],lat,lng})}
+  else choose({cc:best.cc,st:best.st[1],stName:best.st[0],level:'state',name:best.st[0],lat,lng});
+ },err=>{t.textContent=err.code===1?'رفضت إذن الموقع — فعّله من إعدادات الجوال':'تعذّر تحديد الموقع، جرّب مرة ثانية'},{enableHighAccuracy:false,timeout:15000,maximumAge:600000});
+};
 $('res').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.cc){view={level:'state',cc:d.cc,st:null};$('q').value='';draw();$('res').scrollTop=0;return}

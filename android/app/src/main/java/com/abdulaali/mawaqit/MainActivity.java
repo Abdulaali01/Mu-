@@ -12,7 +12,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -22,6 +24,8 @@ import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private GeolocationPermissions.Callback geoCb;
+    private String geoOrigin;
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
@@ -49,6 +53,19 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    cb.invoke(origin, true, false);
+                } else {
+                    geoCb = cb; geoOrigin = origin;
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 2);
+                }
+            }
+        });
+        s.setGeolocationEnabled(true);
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         setContentView(web);
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
@@ -67,8 +84,8 @@ public class MainActivity extends Activity {
     /** الجسر بين الصفحة والتطبيق */
     class Bridge {
         @JavascriptInterface
-        public void schedule(String json) {
-            Scheduler.save(MainActivity.this, json);
+        public void configure(String json) {
+            Scheduler.saveConfig(MainActivity.this, json);
             Scheduler.scheduleNext(MainActivity.this);
         }
 
@@ -117,6 +134,17 @@ public class MainActivity extends Activity {
                     startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
                 }
             });
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 2 && geoCb != null) {
+            boolean ok = false;
+            for (int r : res) ok |= r == PackageManager.PERMISSION_GRANTED;
+            geoCb.invoke(geoOrigin, ok, false);
+            geoCb = null;
         }
     }
 
