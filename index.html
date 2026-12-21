@@ -112,15 +112,21 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
   <div><label for="asr">مذهب العصر</label><select id="asr"><option value="1">الجمهور (شافعي)</option><option value="2">حنفي</option></select></div>
  </div>
  <div class="alarm">
-  <button id="alOn" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></svg><span><b id="alTxt">تفعيل التنبيه</b><small>صوت مذيع يعلن «حان الآن وقت دخول صلاة …»</small></span></button>
+  <button id="alOn" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></svg><span><b id="alTxt">تفعيل التنبيه</b><small>بصوتك، أو بالصوت اللي تختاره لكل صلاة</small></span></button>
   <div><label for="alPre">تنبيه قبل الصلاة</label><select id="alPre"><option value="0">لا، وقت الأذان فقط</option><option value="5">قبلها بـ 5 دقائق</option><option value="10">قبلها بـ 10 دقائق</option><option value="15">قبلها بـ 15 دقيقة</option><option value="30">قبلها بـ 30 دقيقة</option></select></div>
   <button id="alTest" class="ghost">تجربة الصوت</button>
  </div>
  <div class="tune">
-  <h3>ضبط كل صلاة</h3>
-  <p class="hint">شغّل أو طفّ التنبيه لكل صلاة، وزِد أو أنقص دقائق إذا الوقت يختلف عن مسجدك.</p>
-  <div id="tuneList"></div>
-  <label class="iqsw"><input type="checkbox" id="iqOn"><span><b>تنبيه وقت الإقامة</b><small>تنبيه ثاني بعد الأذان بعدد الدقائق اللي تختاره</small></span></label>
+  <label class="iqsw"><input type="checkbox" id="iqOn"><span><b>تنبيه وقت الإقامة</b><small>تنبيه ثاني بعد الأذان — حدد الدقائق من قائمة الصلوات فوق</small></span></label>
+  <div class="iqs" id="iqSndBox" hidden><label for="iqSnd">صوت الإقامة</label><select id="iqSnd"></select></div>
+ </div>
+ <div class="tune lib">
+  <h3>مكتبة الأصوات</h3>
+  <p class="hint">أضف أذان أو أي صوت من جوالك، وبعدها اضغط على اسم أي صلاة فوق واختر له الصوت.</p>
+  <div id="libList"></div>
+  <label class="addsnd" for="libFile">+ إضافة صوت من جوالك</label><input type="file" id="libFile" accept="audio/*" hidden>
+  <a class="dl" href="https://commons.wikimedia.org/w/index.php?search=adhan&amp;title=Special:MediaSearch&amp;type=audio" target="_blank" rel="noopener">تحميل أصوات أذان من الإنترنت ↗</a>
+  <p class="hint" id="libMsg"></p>
  </div>
  <p class="meta" id="webNote">التنبيه يعمل ما دامت الصفحة مفتوحة.</p>
  <a class="apk" id="apkLink" href="mawaqit.apk" hidden>حمّل تطبيق الأندرويد — التنبيه يشتغل حتى والجوال مقفل</a>
@@ -159,9 +165,29 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
 .iqrow{width:100%;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
 .iqrow select{min-height:40px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:4px 8px}
 .iqsw{display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);cursor:pointer}
+.tune>.iqsw:first-child{border:0;margin:0;padding:0}
 .iqsw input{width:24px;height:24px;accent-color:var(--hero);flex:none}
 .iqsw small{display:block;color:var(--mute);font-size:13px}
 .gps{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-top:8px;border-radius:12px;border:0;background:var(--acc);color:var(--accInk);font-weight:800}
+.row{flex-wrap:wrap}
+.row .n{border:0;background:none;text-align:start;padding:0;color:inherit;font:inherit;font-size:18px;font-weight:700;min-height:44px}
+.row .n small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.row.on .n small{color:var(--accInk)}
+.row .bell{flex:none}
+.row.on .bell{border-color:var(--accInk)}
+.more{width:100%;display:grid;gap:10px;padding:10px 0 2px}
+.more .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.more .line>span:first-child{min-width:5.5em;font-weight:700}
+.more select{flex:1;min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:4px 8px}
+.pl{min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px}
+.iqs{margin-top:10px}.iqs label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.iqs select{width:100%;min-height:44px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 10px}
+.lib h3{font-size:16px}
+.lrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.lrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow small{color:var(--mute);font-size:12px}
+.addsnd,.dl{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:10px;border-radius:12px;font-weight:800;text-decoration:none;cursor:pointer}
+.addsnd{background:var(--hero);color:#f4efe2}.dl{border:1px solid var(--line);color:var(--ink)}
 .ghost{min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:700}
 .toast{position:fixed;top:12px;inset-inline:12px;max-width:540px;margin:auto;z-index:20;background:var(--acc);color:var(--accInk);border-radius:18px;padding:16px;display:none;align-items:center;gap:12px;box-shadow:0 12px 30px #00000055}
 .toast.show{display:flex;animation:pop .3s ease}
@@ -337,7 +363,7 @@ function compute(){
  nativeSchedule();
 }
 
-let lastNext=null;
+let lastNext=null,rowState=null,openK=null;
 function tick(){
  if(!times)return;
  const w=wall(zone);
@@ -357,8 +383,7 @@ function tick(){
  if(tag!==lastNext){
   lastNext=tag;$('nextName').textContent=(tag.endsWith('+')?NAMES[next]:NM(next))+(tag.endsWith('+')?' (غدًا)':'');
   $('nextAt').innerHTML='الأذان '+hm(tag.endsWith('+')?tomorrowFajr:times[next]).replace('<small>',' ').replace('</small>','');
-  $('list').innerHTML=keys.map(k=>{const cls=k===next&&!tag.endsWith('+')?'on':(times[k]*60<=nowS?'past':'');
-   return`<div class="row ${cls}"><div class="ic">${svg(k)}</div><div class="n">${NM(k)}</div><div class="t num">${hm(times[k])}</div></div>`}).join('');
+  rowState={next,plus:tag.endsWith('+'),nowS};drawRows();
  }
 }
 
@@ -377,9 +402,11 @@ function say(text){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtter
 function playVoice(k,text,file){
  stopSound();if(file==='none')return;
  const name=file||(USER_CLIPS.has(k)?'u_'+k+(isMakkah()?'':'_s'):k);
+ if(name.startsWith('custom:')&&NATIVE&&NATIVE.preview){NATIVE.preview(name);return}
+ if(name.startsWith('custom:')){const u=SND.urls[name.slice(7)];if(!u)return;playing=new Audio(u);playing.play().catch(()=>{});return}
  playing=new Audio('voice/'+name+'.mp3');playing.play().catch(()=>say(text));
 }
-function stopSound(){try{speechSynthesis.cancel()}catch(e){}if(playing){playing.pause();playing=null}}
+function stopSound(){try{NATIVE&&NATIVE.stopPreview&&NATIVE.stopPreview()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(playing){playing.pause();playing=null}}
 function unlock(){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
 const PRE_TXT={5:'خمس دقائق',10:'عشر دقائق',15:'ربع ساعة',30:'نصف ساعة'};
 
@@ -397,14 +424,14 @@ function checkAlarm(nowS){
  for(const k of PRAY){
   if((pref.off||{})[k])continue;
   const at=times[k]*60;
-  if(pref.iq){const ia=at+IQM(k)*60;if(nowS>=ia&&nowS<ia+60&&!fired.has(dayKey+k+'i')){fired.add(dayKey+k+'i');showToast('حان وقت إقامة صلاة '+NM(k),placeTxt(),null,'none')}}
-  if(nowS>=at&&nowS<at+60&&!fired.has(dayKey+k)){fired.add(dayKey+k);showToast('حان الآن دخول وقت صلاة '+NM(k),placeTxt()+' · '+hm(times[k]).replace(/<\/?small>/g,' '),VK(k))}
+  if(pref.iq){const ia=at+IQM(k)*60;if(nowS>=ia&&nowS<ia+60&&!fired.has(dayKey+k+'i')){fired.add(dayKey+k+'i');showToast('حان وقت إقامة صلاة '+NM(k),placeTxt(),null,sndRef('iqama')||'none')}}
+  if(nowS>=at&&nowS<at+60&&!fired.has(dayKey+k)){fired.add(dayKey+k);showToast('حان الآن دخول وقت صلاة '+NM(k),placeTxt()+' · '+hm(times[k]).replace(/<\/?small>/g,' '),VK(k),sndRef(k))}
   if(pre&&nowS>=at-pre*60&&nowS<at-pre*60+60&&!fired.has(dayKey+k+'p')){fired.add(dayKey+k+'p');showToast(`متبقي ${PRE_TXT[pre]} على دخول وقت صلاة ${NM(k)}`,placeTxt()+' · الأذان '+hm(times[k]).replace(/<\/?small>/g,' '),VK(k),'u_pre_'+pre)}
  }
 }
 $('alOn').onclick=()=>{pref.alarm=!pref.alarm;save();alarmUI();nativeSchedule();if(pref.alarm){unlock();try{window.Notification&&Notification.permission==='default'&&Notification.requestPermission().catch(()=>{})}catch(e){}}};
 $('alPre').onchange=e=>{pref.pre=+e.target.value;save();nativeSchedule()};
-$('alTest').onclick=()=>{unlock();let k=lastNext?lastNext.replace('+',''):'maghrib';if(k==='sunrise')k='dhuhr';showToast('حان الآن دخول وقت صلاة '+NM(k),placeTxt()+' · تجربة التنبيه',VK(k))};
+$('alTest').onclick=()=>{unlock();let k=lastNext?lastNext.replace('+',''):'maghrib';if(k==='sunrise')k='dhuhr';showToast('حان الآن دخول وقت صلاة '+NM(k),placeTxt()+' · تجربة التنبيه',VK(k),sndRef(k))};
 $('tX').onclick=stopToast;
 addEventListener('pointerdown',()=>{if(pref.alarm)unlock()},{once:true,passive:true});
 try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
@@ -418,27 +445,81 @@ function nativeSchedule(){
   const M=METHODS[curMk],adj={},iqm={},off={};
   for(const k of PRAY){adj[k]=ADJ(k);iqm[k]=IQM(k);off[k]=!!(pref.off||{})[k]}
   const cfg={enabled:!!pref.alarm,lat:loc.lat,lng:loc.lng,zone,fajr:M[1],isha:typeof M[2]==='string'?null:M[2],ishaMin:typeof M[2]==='string'?parseFloat(M[2]):0,
-   maghrib:M[3]||null,uq:curMk==='UQ',asr:curAf,adj,off,pre:+(pref.pre||0),iq:!!pref.iq,iqm,makkah:isMakkah(),place:placeTxt()};
+   maghrib:M[3]||null,uq:curMk==='UQ',asr:curAf,adj,off,pre:+(pref.pre||0),iq:!!pref.iq,iqm,makkah:isMakkah(),place:placeTxt(),snd:Object.fromEntries([...PRAY,'iqama'].map(k=>[k,sndRef(k)||'']))};
   (NATIVE.configure||NATIVE.schedule).call(NATIVE,JSON.stringify(cfg));
  }catch(e){}
 }
-// ===== ضبط كل صلاة =====
+// ===== قائمة الصلوات (مع المنبّه والضبط) =====
 const BELL='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></svg>';
-function drawTune(){
- const iq=!!pref.iq;$('iqOn').checked=iq;
- $('tuneList').innerHTML=PRAY.map(k=>{const on=!(pref.off||{})[k],a=ADJ(k);
-  return`<div class="trow"><b>${NAMES[k]}</b><button class="bell" data-bell="${k}" aria-pressed="${on}" aria-label="تنبيه ${NAMES[k]}">${BELL}</button>
-  <div class="adj"><button data-adj="${k}" data-d="-1" aria-label="أنقص دقيقة">−</button><span><b class="num">${a>0?'+':''}${a}</b> د</span><button data-adj="${k}" data-d="1" aria-label="زِد دقيقة">+</button></div>
-  ${iq?`<div class="iqrow">الإقامة بعد الأذان: <select data-iq="${k}">${[5,10,15,20,25,30,35,40,45].map(n=>`<option ${n===IQM(k)?'selected':''}>${n}</option>`).join('')}</select> دقيقة</div>`:''}</div>`}).join('');
+const SND={list:[],urls:{}};
+const sndRef=k=>{const id=(pref.snd||{})[k];return id&&SND.list.some(x=>x.id===id)?'custom:'+id:''};
+const sndName=k=>{const id=(pref.snd||{})[k],x=SND.list.find(x=>x.id===id);return x?x.name:'صوتك (المذيع)'};
+const sndOpts=(sel,def)=>`<option value="">${def}</option>`+SND.list.map(x=>`<option value="${esc(x.id)}" ${x.id===sel?'selected':''}>${esc(x.name)}</option>`).join('');
+function drawRows(){
+ if(!times||!rowState)return;
+ const {next,plus,nowS}=rowState;
+ $('list').innerHTML=Object.keys(NAMES).map(k=>{
+  const cls=k===next&&!plus?'on':(times[k]*60<=nowS?'past':''),pr=k!=='sunrise',on=pr&&!(pref.off||{})[k],a=ADJ(k);
+  const sub=pr?[on?sndName(k):'التنبيه مطفي',a?`${a>0?'+':''}${a} د`:''].filter(Boolean).join(' · '):'';
+  let h=`<div class="row ${cls}"><div class="ic">${svg(k)}</div>
+   ${pr?`<button class="n" data-open="${k}" aria-expanded="${openK===k}">${NM(k)}<small>${esc(sub)} ▾</small></button>`:`<div class="n">${NM(k)}</div>`}
+   <div class="t num">${hm(times[k])}</div>
+   ${pr?`<button class="bell" data-bell="${k}" aria-pressed="${on}" aria-label="تنبيه ${NAMES[k]}">${BELL}</button>`:''}`;
+  if(pr&&openK===k)h+=`<div class="more">
+   <div class="line"><span>تعديل الوقت</span><div class="adj"><button data-adj="${k}" data-d="-1" aria-label="أنقص دقيقة">−</button><span><b class="num">${a>0?'+':''}${a}</b> د</span><button data-adj="${k}" data-d="1" aria-label="زِد دقيقة">+</button></div></div>
+   <div class="line"><span>الصوت</span><select data-snd="${k}">${sndOpts((pref.snd||{})[k],'صوتك (المذيع)')}</select><button class="pl" data-play="${k}" aria-label="تشغيل">▶</button></div>
+   ${pref.iq?`<div class="line"><span>الإقامة بعد</span><select data-iq="${k}">${[5,10,15,20,25,30,35,40,45].map(n=>`<option value="${n}" ${n===IQM(k)?'selected':''}>${n} دقيقة</option>`).join('')}</select></div>`:''}
+  </div>`;
+  return h+'</div>'}).join('');
 }
-$('tuneList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.bell){const k=b.dataset.bell;pref.off={...(pref.off||{}),[k]:!(pref.off||{})[k]}}
- else if(b.dataset.adj){const k=b.dataset.adj;pref.adj={...(pref.adj||{}),[k]:Math.max(-30,Math.min(30,ADJ(k)+ +b.dataset.d))}}
+$('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.open){openK=openK===d.open?null:d.open;drawRows();return}
+ if(d.play){unlock();playVoice(VK(d.play),'',sndRef(d.play)||undefined);return}
+ if(d.bell)pref.off={...(pref.off||{}),[d.bell]:!(pref.off||{})[d.bell]};
+ else if(d.adj)pref.adj={...(pref.adj||{}),[d.adj]:Math.max(-30,Math.min(30,ADJ(d.adj)+ +d.d))};
  else return;
- save();drawTune();compute()});
-$('tuneList').addEventListener('change',e=>{const k=e.target.dataset.iq;if(!k)return;pref.iqm={...(pref.iqm||{}),[k]:+e.target.value};save();nativeSchedule()});
-$('iqOn').onchange=e=>{pref.iq=e.target.checked;save();drawTune();nativeSchedule()};
-drawTune();
+ save();compute()});
+$('list').addEventListener('change',e=>{const d=e.target.dataset;
+ if(d.iq){pref.iqm={...(pref.iqm||{}),[d.iq]:+e.target.value}}
+ else if(d.snd){pref.snd={...(pref.snd||{}),[d.snd]:e.target.value}}
+ else return;
+ save();drawRows();nativeSchedule()});
+function drawIq(){$('iqOn').checked=!!pref.iq;$('iqSndBox').hidden=!pref.iq;$('iqSnd').innerHTML=sndOpts((pref.snd||{}).iqama,NATIVE?'نغمة الجوال':'بدون صوت')}
+$('iqOn').onchange=e=>{pref.iq=e.target.checked;save();drawIq();drawRows();nativeSchedule()};
+$('iqSnd').onchange=e=>{pref.snd={...(pref.snd||{}),iqama:e.target.value};save();nativeSchedule()};
+// ===== مكتبة الأصوات =====
+const idb=(mode,fn)=>new Promise((res,rej)=>{try{const q=indexedDB.open('pt',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>{const tx=q.result.transaction('f',mode),x=fn(tx.objectStore('f'));tx.oncomplete=()=>res(x&&x.result);tx.onerror=()=>rej(tx.error)};q.onerror=()=>rej(q.error)}catch(e){rej(e)}});
+let webLib=[];
+async function loadLib(){
+ if(NATIVE&&NATIVE.listSounds){try{SND.list=JSON.parse(NATIVE.listSounds())}catch(e){SND.list=[]}}
+ else{try{webLib=(await idb('readonly',st=>st.get('lib')))||[]}catch(e){webLib=[]}
+  for(const u of Object.values(SND.urls))URL.revokeObjectURL(u);SND.urls={};
+  for(const x of webLib)SND.urls[x.id]=URL.createObjectURL(x.blob);SND.list=webLib.map(x=>({id:x.id,name:x.name}))}
+ drawLib();drawIq();drawRows();
+}
+function drawLib(){
+ $('libList').innerHTML=`<div class="lrow"><span>صوتك (المذيع) <small>· مدمج</small></span><button class="pl" data-lplay="" aria-label="تشغيل">▶</button></div>`+
+  SND.list.map(x=>`<div class="lrow"><span>${esc(x.name)}</span><button class="pl" data-lplay="${esc(x.id)}" aria-label="تشغيل">▶</button><button class="pl" data-ldel="${esc(x.id)}" aria-label="حذف">✕</button></div>`).join('');
+}
+$('libList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if('lplay' in d){unlock();const was=b.dataset.on;stopSound();$('libList').querySelectorAll('[data-on]').forEach(x=>{delete x.dataset.on;x.textContent='▶'});if(was)return;
+  playVoice('maghrib','',d.lplay?'custom:'+d.lplay:undefined);b.dataset.on=1;b.textContent='■';return}
+ if(d.ldel){const id=d.ldel;
+  if(NATIVE&&NATIVE.deleteSound)NATIVE.deleteSound(id);else{webLib=webLib.filter(x=>x.id!==id);try{await idb('readwrite',st=>st.put(webLib,'lib'))}catch(e){}}
+  const s2={...(pref.snd||{})};for(const k in s2)if(s2[k]===id)delete s2[k];pref.snd=s2;save();await loadLib();nativeSchedule()}
+});
+$('libFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(f.size>20*1024*1024){$('libMsg').textContent='الملف كبير — الحد 20 ميجا';return}
+ const id='s'+Date.now(),name=f.name.replace(/\.[^.]+$/,'').slice(0,40)||'صوت';
+ $('libMsg').textContent='جاري الإضافة…';
+ try{
+  if(NATIVE&&NATIVE.saveSound){const b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(f)});
+   if(NATIVE.saveSound(id,name,b64)!=='ok')throw 0}
+  else{webLib.push({id,name,blob:f});await idb('readwrite',st=>st.put(webLib,'lib'))}
+  $('libMsg').textContent='تمت إضافة «'+name+'» — اضغط اسم أي صلاة فوق واختره لها.';await loadLib();
+ }catch(err){$('libMsg').textContent='تعذّرت إضافة الملف، جرّب ملف mp3'}
+};
+loadLib();
 const PERMS=[['notif','الإشعارات','عشان يطلع التنبيه ويشتغل الصوت'],['exact','المنبّه في وقته بالضبط','عشان التنبيه ما يتأخر'],['full','الظهور على شاشة القفل','تشتغل الشاشة ويطلع التنبيه وهي مقفلة'],['battery','العمل في الخلفية','عشان الجوال ما يوقف التطبيق وهو مقفل']];
 function drawPerms(){
  if(!NATIVE)return;

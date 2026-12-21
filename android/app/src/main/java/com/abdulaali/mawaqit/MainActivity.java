@@ -12,7 +12,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.media.MediaPlayer;
+import android.util.Base64;
 import android.webkit.GeolocationPermissions;
+import android.webkit.ValueCallback;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.File;
+import java.io.FileOutputStream;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -26,6 +33,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private GeolocationPermissions.Callback geoCb;
     private String geoOrigin;
+    private ValueCallback<Uri[]> fileCb;
+    private MediaPlayer preview;
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
@@ -54,6 +63,13 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                try { startActivityForResult(p.createIntent(), 5); } catch (Exception e) { fileCb = null; return false; }
+                return true;
+            }
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
                 if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -88,6 +104,42 @@ public class MainActivity extends Activity {
             Scheduler.saveConfig(MainActivity.this, json);
             Scheduler.scheduleNext(MainActivity.this);
         }
+
+        @JavascriptInterface
+        public String listSounds() { return lib().toString(); }
+
+        @JavascriptInterface
+        public String saveSound(String id, String name, String b64) {
+            try {
+                if (!id.matches("[A-Za-z0-9_]+")) return "bad";
+                File dir = new File(getFilesDir(), "sounds");
+                dir.mkdirs();
+                try (FileOutputStream o = new FileOutputStream(new File(dir, id))) { o.write(Base64.decode(b64, Base64.DEFAULT)); }
+                JSONArray a = lib();
+                a.put(new JSONObject().put("id", id).put("name", name));
+                Scheduler.prefs(MainActivity.this).edit().putString("lib", a.toString()).apply();
+                return "ok";
+            } catch (Exception e) { return "err"; }
+        }
+
+        @JavascriptInterface
+        public void deleteSound(String id) {
+            JSONArray a = lib(), b = new JSONArray();
+            for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && !id.equals(o.optString("id"))) b.put(o); }
+            Scheduler.prefs(MainActivity.this).edit().putString("lib", b.toString()).apply();
+            if (id.matches("[A-Za-z0-9_]+")) new File(new File(getFilesDir(), "sounds"), id).delete();
+        }
+
+        @JavascriptInterface
+        public void preview(String ref) {
+            runOnUiThread(() -> {
+                stopPrev();
+                try { preview = AdhanService.player(MainActivity.this, ref); preview.setOnCompletionListener(x -> stopPrev()); preview.start(); } catch (Exception ignored) { }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopPreview() { runOnUiThread(MainActivity.this::stopPrev); }
 
         @JavascriptInterface
         public String status() {
@@ -138,6 +190,19 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onActivityResult(int code, int res, Intent data) {
+        super.onActivityResult(code, res, data);
+        if (code == 5 && fileCb != null) {
+            fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            fileCb = null;
+        }
+    }
+
+    private JSONArray lib() {
+        try { return new JSONArray(Scheduler.prefs(this).getString("lib", "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+
+    @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         if (code == 2 && geoCb != null) {
@@ -146,6 +211,10 @@ public class MainActivity extends Activity {
             geoCb.invoke(geoOrigin, ok, false);
             geoCb = null;
         }
+    }
+
+    private void stopPrev() {
+        if (preview != null) { try { preview.stop(); } catch (Exception ignored) { } preview.release(); preview = null; }
     }
 
     @Override

@@ -44,9 +44,9 @@ public class AlertActivity extends Activity {
         s.setGravity(Gravity.CENTER);
 
         Button ok = new Button(this);
-        ok.setText("تم");
+        ok.setText("إيقاف الصوت");
         ok.setTextSize(20);
-        ok.setOnClickListener(v -> finish());
+        ok.setOnClickListener(v -> { startService(new android.content.Intent(this, AdhanService.class).setAction(AdhanService.STOP)); finish(); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = p * 2;
 

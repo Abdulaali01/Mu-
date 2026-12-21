@@ -33,31 +33,25 @@ public class Scheduler {
 
     static String channelId(String sound) { return "v2_" + sound; }
 
+    static final String FALLBACK = "fallback_v3";
+
+    /** قنوات الإشعار: الصوت صار يشتغل من خدمة الأذان، فنحذف القنوات القديمة */
     static void createChannels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        AudioAttributes aa = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
-        for (String s : SOUNDS) {
-            if (nm.getNotificationChannel(channelId(s)) != null) continue;
-            String name = s.startsWith("u_pre") ? "تنبيه قبل الصلاة (" + s.substring(6) + " د)" : "تنبيه دخول الوقت - " + s.substring(2);
-            NotificationChannel ch = new NotificationChannel(channelId(s), name, NotificationManager.IMPORTANCE_HIGH);
-            int res = c.getResources().getIdentifier(s, "raw", c.getPackageName());
-            ch.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/" + res), aa);
-            ch.enableVibration(true);
-            ch.setVibrationPattern(new long[]{0, 400, 200, 400});
-            ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-            ch.setBypassDnd(true);
-            nm.createNotificationChannel(ch);
-        }
-        if (nm.getNotificationChannel(channelId("iqama")) == null) {
-            NotificationChannel ch = new NotificationChannel(channelId("iqama"), "تنبيه الإقامة", NotificationManager.IMPORTANCE_HIGH);
-            ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
-                    new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
-            ch.enableVibration(true);
-            ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-            nm.createNotificationChannel(ch);
-        }
+        for (String s : SOUNDS) nm.deleteNotificationChannel("v2_" + s);
+        nm.deleteNotificationChannel("v2_iqama");
+        AdhanService.ensureChannel(c);
+        createFallback(c);
+    }
+
+    static void createFallback(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm.getNotificationChannel(FALLBACK) != null) return;
+        NotificationChannel ch = new NotificationChannel(FALLBACK, "تنبيه احتياطي", NotificationManager.IMPORTANCE_HIGH);
+        ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+        ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(ch);
     }
 
     static String hm(int min) {
@@ -90,6 +84,7 @@ public class Scheduler {
         boolean iq = cfg.optBoolean("iq");
         boolean makkah = cfg.optBoolean("makkah");
         String place = cfg.optString("place");
+        JSONObject snd = cfg.optJSONObject("snd");
         String preTxt = pre == 5 ? "خمس دقائق" : pre == 10 ? "عشر دقائق" : pre == 15 ? "ربع ساعة" : "نصف ساعة";
 
         LocalDate today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().minusDays(1);
@@ -112,9 +107,9 @@ public class Scheduler {
                 String key = jum ? "jumuah" : k;
                 String time = hm(((min % 1440) + 1440) % 1440);
                 Object[][] cands = {
-                        {at, "حان الآن دخول وقت صلاة " + nm, place + " · " + time, "u_" + key + (makkah ? "" : "_s")},
+                        {at, "حان الآن دخول وقت صلاة " + nm, place + " · " + time, pick(snd, k, "u_" + key + (makkah ? "" : "_s"))},
                         pre > 0 ? new Object[]{at - pre * 60000L, "متبقي " + preTxt + " على دخول وقت صلاة " + nm, place + " · الأذان " + time, "u_pre_" + pre} : null,
-                        iq ? new Object[]{at + (iqm == null ? 20 : iqm.optInt(k, 20)) * 60000L, "حان وقت إقامة صلاة " + nm, place, "iqama"} : null
+                        iq ? new Object[]{at + (iqm == null ? 20 : iqm.optInt(k, 20)) * 60000L, "حان وقت إقامة صلاة " + nm, place, pick(snd, "iqama", "iqama")} : null
                 };
                 for (Object[] e : cands) {
                     if (e == null) continue;
@@ -124,6 +119,11 @@ public class Scheduler {
             }
         }
         return best;
+    }
+
+    static String pick(JSONObject snd, String k, String def) {
+        String v = snd == null ? "" : snd.optString(k, "");
+        return v.isEmpty() ? def : v;
     }
 
     static void scheduleNext(Context c) {
