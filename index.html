@@ -134,6 +134,7 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
  <a class="apk" id="apkLink" href="mawaqit.apk" hidden>حمّل تطبيق الأندرويد — التنبيه يشتغل حتى والجوال مقفل</a>
  <div class="perms" id="perms" hidden><h3>أذونات التنبيه</h3><div id="permList"></div></div>
  <p class="meta" id="meta"></p>
+ <p class="meta">بيانات المدن: <a href="https://www.geonames.org/" target="_blank" rel="noopener" style="color:inherit">GeoNames</a> (CC BY 4.0)</p>
 </main>
 
 <style>
@@ -346,7 +347,7 @@ let zone='UTC',times=null,tomorrowFajr=0,dayKey='';
 
 function locLabels(){
  const country=byCode[loc.cc];
- const cityAr=AR_CITY[loc.name];
+ const cityAr=loc.ar||AR_CITY[loc.name];
  const stAr=loc.stName?(AR_STATE[loc.cc]?.[loc.st]||loc.stName):'';
  const main=loc.level==='country'?cName(loc.cc):(cityAr||loc.name);
  const sub=[loc.level==='city'&&!cityAr?'':'',stAr&&loc.level!=='state'?stAr:'',cName(loc.cc)].filter(Boolean).join('، ');
@@ -355,7 +356,7 @@ function locLabels(){
 
 function compute(){
  const c=byCode[loc.cc];
- zone=pickZone(c?.[4],loc.lng)||'UTC';
+ zone=loc.tz||pickZone(c?.[4],loc.lng)||'UTC';
  const now=new Date(),w=wall(zone,now);
  dayKey=w.year+'-'+w.month+'-'+w.day;
  isFri=new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:zone}).format(now)==='Fri';
@@ -581,7 +582,7 @@ function crumbs(){
  if(view.cc)b.push(['state',flag(view.cc)+' '+cName(view.cc)]);
  if(view.st){const st=cache[view.cc].s.find(s=>s[1]===view.st);b.push(['city',sAr(view.cc,st)||st[0]])}
  $('crumbs').innerHTML=b.map(([l,t])=>`<button data-go="${l}">${esc(t)}</button>`).join('');
- $('q').placeholder=view.level==='country'?'ابحث عن دولة… (عربي أو إنجليزي)':view.level==='state'?'ابحث عن منطقة أو مدينة في '+cName(view.cc)+'…':'ابحث عن محافظة أو مدينة…';
+ $('q').placeholder=view.level==='country'?'ابحث عن مدينة أو دولة… مثل مكة، لندن':view.level==='state'?'ابحث عن منطقة أو مدينة في '+cName(view.cc)+'…':'ابحث عن محافظة أو مدينة…';
 }
 const item=(attrs,f,title,sub,tail)=>`<button class="it" ${attrs}>${f!=null?`<span class="f">${f}</span>`:''}<span><b>${esc(title)}</b>${sub?`<small>${esc(sub)}</small>`:''}</span>${tail?`<i>${tail}</i>`:''}</button>`;
 const more=n=>n>LIMIT?`<p class="empty">يظهر ${LIMIT} من ${n} — اكتب في البحث لتضييق النتائج</p>`:'';
@@ -591,7 +592,15 @@ async function draw(){
  const q=norm($('q').value),r=$('res');
  if(view.level==='country'){
   const L=COUNTRIES.filter(c=>!q||norm(cName(c[0])).includes(q)||norm(c[1]).includes(q)||c[0].toLowerCase()===q);
-  r.innerHTML=L.length?L.map(c=>item(`data-cc="${c[0]}"`,flag(c[0]),cName(c[0]),c[1],'‹')).join(''):'<p class="empty">لا توجد دولة بهذا الاسم</p>';
+  let cities='';
+  if(q.length>=2){
+   if(!WORLD){r.innerHTML='<p class="empty">جاري تحميل المدن…</p>';await loadWorld();if(norm($('q').value)!==q)return}
+   const hits=[];for(let i=0;i<WORLD.c.length&&hits.length<30;i++){const n=WORLD.n[i];if(n[0].startsWith(q)||n[1].startsWith(q)||n[0].includes(' '+q)||n[1].includes(' '+q))hits.push(i)}
+   if(hits.length<30)for(let i=0;i<WORLD.c.length&&hits.length<30;i++){if(hits.includes(i))continue;const n=WORLD.n[i];if(n[0].includes(q)||n[1].includes(q))hits.push(i)}
+   if(hits.length)cities='<h3>مدن</h3>'+hits.map(i=>{const c=WORLD.c[i];return item(`data-wc="${i}"`,flag(c[2]),c[0]||c[1],(c[0]?c[1]+' · ':'')+cName(c[2]),'')}).join('');
+  }
+  const ctry=L.length?(q?'<h3>دول</h3>':'')+L.map(c=>item(`data-cc="${c[0]}"`,flag(c[0]),cName(c[0]),c[1],'‹')).join(''):'';
+  r.innerHTML=(cities+ctry)||'<p class="empty">ما لقيت شي بهذا الاسم</p>';
   return;
  }
  r.innerHTML='<p class="empty">جاري التحميل…</p>';
@@ -613,6 +622,8 @@ async function draw(){
   +`<h3>المحافظات والمدن (${C.length})</h3>`+(C.length?C.slice(0,LIMIT).map(cityBtn).join('')+more(C.length):'<p class="empty">لا توجد نتائج</p>');
 }
 
+let WORLD=null,worldP=null;
+const loadWorld=()=>worldP||(worldP=getJSON('data/world.json').then(w=>{w.n=w.c.map(c=>[norm(c[0]),norm(c[1])]);WORLD=w;return w}).catch(e=>{worldP=null;throw e}));
 function choose(n){loc=n;save();closeSheet();compute()}
 // ===== موقعي الحالي =====
 const dist=(a,b,c,d)=>{const x=(d-b)*Math.cos((a+c)/2*Math.PI/180),y=c-a;return x*x+y*y};
@@ -624,28 +635,16 @@ $('gps').onclick=()=>{
  const err2=err=>{delete $('gps').dataset.retry;t.textContent=err.code===1?'إذن الموقع مرفوض — فعّله: الإعدادات ← التطبيقات ← مواقيت الصلاة ← الأذونات ← الموقع':'ما قدرت أحدد موقعك — تأكد إن الموقع (GPS) شغّال في الجوال وجرّب مرة ثانية'};
  const gotPos=async pos=>{
   const lat=pos.coords.latitude,lng=pos.coords.longitude;
-  let tzName='';try{tzName=Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){}
-  let cands=COUNTRIES.filter(c=>(c[4]||[]).some(z=>z[0]===tzName));
-  if(!cands.length)cands=[...COUNTRIES].sort((a,b)=>dist(lat,lng,a[2],a[3])-dist(lat,lng,b[2],b[3])).slice(0,3);
-  let best=null,major=null;
-  for(const c of cands.slice(0,6)){
-   try{const d=await loadCountry(c[0]);
-    for(const x of d.c){const dd=dist(lat,lng,x[2],x[3]);if(!best||dd<best.d)best={d:dd,cc:c[0],city:x,data:d}
-     if(AR_CITY[x[0]]&&dd<0.08&&(!major||dd<major.d))major={d:dd,cc:c[0],city:x,data:d}}
-    if(!d.c.length)for(const x of d.s){const dd=dist(lat,lng,x[2],x[3]);if(!best||dd<best.d)best={d:dd,cc:c[0],st:x}}
-   }catch(e){}
-  }
+  try{await loadWorld()}catch(e){t.textContent='تعذّر تحميل المدن، جرّب مرة ثانية';return}
+  let b=null;for(const c of WORLD.c){const dd=dist(lat,lng,c[3],c[4]);if(!b||dd<b.d)b={d:dd,c}}
   t.textContent='استخدم موقعي الحالي';
-  // نفضّل المدينة الرئيسية القريبة (حتى 30 كم) بدل الحي أو القرية
-  if(major)best=major;
-  if(!best){choose({cc:cands[0][0],level:'country',name:cands[0][1],lat,lng});return}
-  if(best.city){const s=best.data.s.find(x=>x[1]===best.city[1]);choose({cc:best.cc,st:best.city[1],stName:s?s[0]:'',level:'city',name:best.city[0],lat,lng})}
-  else choose({cc:best.cc,st:best.st[1],stName:best.st[0],level:'state',name:best.st[0],lat,lng});
+  const c=b.c;choose({cc:c[2],level:'city',name:c[1],ar:c[0],lat,lng,tz:WORLD.tz[c[6]]});
  };
  navigator.geolocation.getCurrentPosition(gotPos,err=>{if(err.code!==1&&!$('gps').dataset.retry){$('gps').dataset.retry=1;t.textContent='جاري تحديد موقعك بالـ GPS…';navigator.geolocation.getCurrentPosition(gotPos,err2,{enableHighAccuracy:true,timeout:25000,maximumAge:0});return}err2(err)},{enableHighAccuracy:false,timeout:12000,maximumAge:600000});
 };
 $('res').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.wc){const c=WORLD.c[+d.wc];return choose({cc:c[2],level:'city',name:c[1],ar:c[0],lat:c[3],lng:c[4],tz:WORLD.tz[c[6]]})}
  if(d.cc){view={level:'state',cc:d.cc,st:null};$('q').value='';draw();$('res').scrollTop=0;return}
  const data=cache[view.cc];
  if(d.usecountry){const c=byCode[view.cc];return choose({cc:view.cc,level:'country',name:c[1],lat:c[2],lng:c[3]})}
