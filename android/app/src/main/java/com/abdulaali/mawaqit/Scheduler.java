@@ -82,7 +82,7 @@ public class Scheduler {
         double magh = cfg.isNull("maghrib") ? Double.NaN : cfg.getDouble("maghrib");
         boolean uq = cfg.optBoolean("uq");
         double asrF = cfg.optDouble("asr", 1);
-        JSONObject adj = cfg.optJSONObject("adj"), off = cfg.optJSONObject("off"), iqm = cfg.optJSONObject("iqm");
+        JSONObject adj = cfg.optJSONObject("adj"), off = cfg.optJSONObject("off"), iqm0 = cfg.optJSONObject("iqm"), iqmR = cfg.optJSONObject("iqmRam");
         int pre = cfg.optInt("pre", 0);
         boolean iq = cfg.optBoolean("iq");
         boolean makkah = cfg.optBoolean("makkah");
@@ -100,6 +100,7 @@ public class Scheduler {
             if (uq && Double.isNaN(isha) && ramadan(d)) im = 120;
             int[] t = PrayerCalc.compute(d.getYear(), d.getMonthValue(), d.getDayOfMonth(), lat, lng, tz, fajr, isha, im, magh, asrF);
             boolean fri = d.getDayOfWeek() == DayOfWeek.FRIDAY;
+            JSONObject iqm = (iqmR != null && ramadan(d)) ? iqmR : iqm0;
             for (int i = 0; i < 5; i++) {
                 String k = KEYS[i];
                 if (off != null && off.optBoolean(k)) continue;

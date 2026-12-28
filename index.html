@@ -117,7 +117,7 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
   <button id="alTest" class="ghost">تجربة الصوت</button>
  </div>
  <div class="tune">
-  <label class="iqsw"><input type="checkbox" id="iqOn"><span><b>تنبيه وقت الإقامة</b><small>تنبيه ثاني بعد الأذان — حدد الدقائق من قائمة الصلوات فوق</small></span></label>
+  <label class="iqsw"><input type="checkbox" id="iqOn"><span><b>تنبيه وقت الإقامة</b><small>وقت الإقامة يطلع تحت كل صلاة تلقائياً حسب بلدك، وهذا يشغّل تنبيه له</small></span></label>
   <div class="iqs" id="iqSndBox" hidden><label for="iqSnd">صوت الإقامة</label><select id="iqSnd"></select></div>
  </div>
  <div class="tune lib">
@@ -179,6 +179,7 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
 .row .n small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
 .row.on .n small{color:var(--accInk)}
 .row .bell{flex:none}
+.row .t{text-align:end}.row .t small.iqt{display:block;font-size:12px;font-weight:600;color:var(--mute)}.row.on .t small.iqt{color:var(--accInk)}
 .row.on .bell{border-color:var(--accInk)}
 .more{width:100%;display:grid;gap:10px;padding:10px 0 2px}
 .more .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
@@ -368,6 +369,7 @@ function compute(){
  $('method').value=mk;$('asr').value=af;
  let ram=false;try{ram=+new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{month:'numeric',timeZone:zone}).format(now)===9}catch(e){}
  const tz=offsetOf(zone,now);
+ curRam=ram;
  times=calcA(w.year,w.month,w.day,loc.lat,loc.lng,tz,mk,af,ram);
  const tm=new Date(Date.UTC(w.year,w.month-1,w.day+1));
  tomorrowFajr=calcA(tm.getUTCFullYear(),tm.getUTCMonth()+1,tm.getUTCDate(),loc.lat,loc.lng,tz,mk,af,ram).fajr;
@@ -453,15 +455,20 @@ addEventListener('pointerdown',()=>{if(pref.alarm)unlock()},{once:true,passive:t
 try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
 // ===== التطبيق (أندرويد): جدولة التنبيهات في منبّه الجوال =====
 let curMk='MWL',curAf=1;
-const IQD={fajr:25,dhuhr:20,asr:20,maghrib:10,isha:20};
-const IQM=k=>+((pref.iqm||{})[k]??IQD[k]);
+// مدة الإقامة الافتراضية حسب الدولة (تقدر تعدّلها لكل صلاة)
+const IQ_BY={SA:{fajr:25,dhuhr:20,asr:20,maghrib:10,isha:20},AE:{fajr:10,dhuhr:10,asr:10,maghrib:5,isha:10},
+ EG:{fajr:30,dhuhr:20,asr:20,maghrib:10,isha:20}};
+const IQ_GEN={fajr:20,dhuhr:15,asr:15,maghrib:10,isha:15};
+let curRam=false;
+const iqDef=(k,ram)=>{const b=(IQ_BY[loc.cc]||IQ_GEN)[k];return ram&&loc.cc==='SA'&&(k==='fajr'||k==='isha')?10:b};
+const IQM=(k,ram=curRam)=>{const v=(pref.iqm||{})[k];return v!=null&&v!==''?+v:iqDef(k,ram)};
 function nativeSchedule(){
  if(!NATIVE||!times)return;
  try{
   const M=METHODS[curMk],adj={},iqm={},off={};
-  for(const k of PRAY){adj[k]=ADJ(k);iqm[k]=IQM(k);off[k]=!!(pref.off||{})[k]}
+  const iqmRam={};for(const k of PRAY){adj[k]=ADJ(k);iqm[k]=IQM(k,false);iqmRam[k]=IQM(k,true);off[k]=!!(pref.off||{})[k]}
   const cfg={enabled:!!pref.alarm,lat:loc.lat,lng:loc.lng,zone,fajr:M[1],isha:typeof M[2]==='string'?null:M[2],ishaMin:typeof M[2]==='string'?parseFloat(M[2]):0,
-   maghrib:M[3]||null,uq:curMk==='UQ',asr:curAf,adj,off,pre:+(pref.pre||0),iq:!!pref.iq,iqm,makkah:isMakkah(),place:placeTxt(),auto:!!pref.auto,snd:Object.fromEntries([...PRAY,'iqama'].map(k=>[k,sndRef(k)||'']))};
+   maghrib:M[3]||null,uq:curMk==='UQ',asr:curAf,adj,off,pre:+(pref.pre||0),iq:!!pref.iq,iqm,iqmRam,makkah:isMakkah(),place:placeTxt(),auto:!!pref.auto,snd:Object.fromEntries([...PRAY,'iqama'].map(k=>[k,sndRef(k)||'']))};
   (NATIVE.configure||NATIVE.schedule).call(NATIVE,JSON.stringify(cfg));
  }catch(e){}
 }
@@ -479,12 +486,12 @@ function drawRows(){
   const sub=pr?[on?sndName(k):'التنبيه مطفي',a?`${a>0?'+':''}${a} د`:''].filter(Boolean).join(' · '):'';
   let h=`<div class="row ${cls}"><div class="ic">${svg(k)}</div>
    ${pr?`<button class="n" data-open="${k}" aria-expanded="${openK===k}">${NM(k)}<small>${esc(sub)} ▾</small></button>`:`<div class="n">${NM(k)}</div>`}
-   <div class="t num">${hm(times[k])}</div>
+   <div class="t"><span class="num">${hm(times[k])}</span>${pr?`<small class="iqt">الإقامة <span class="num">${(()=>{const it=(times[k]+IQM(k))%1440;return (Math.floor(it/60)%12||12)+':'+pad(it%60)})()}</span> ${(times[k]+IQM(k))%1440<720?'ص':'م'}</small>`:''}</div>
    ${pr?`<button class="bell" data-bell="${k}" aria-pressed="${on}" aria-label="تنبيه ${NAMES[k]}">${BELL}</button>`:''}`;
   if(pr&&openK===k)h+=`<div class="more">
    <div class="line"><span>تعديل الوقت</span><div class="adj"><button data-adj="${k}" data-d="-1" aria-label="أنقص دقيقة">−</button><span><b class="num">${a>0?'+':''}${a}</b> د</span><button data-adj="${k}" data-d="1" aria-label="زِد دقيقة">+</button></div></div>
    <div class="line"><span>الصوت</span><select data-snd="${k}">${sndOpts((pref.snd||{})[k],'صوتك (المذيع)')}</select><button class="pl" data-play="${k}" aria-label="تشغيل">▶</button></div>
-   ${pref.iq?`<div class="line"><span>الإقامة بعد</span><select data-iq="${k}">${[5,10,15,20,25,30,35,40,45].map(n=>`<option value="${n}" ${n===IQM(k)?'selected':''}>${n} دقيقة</option>`).join('')}</select></div>`:''}
+   <div class="line"><span>الإقامة بعد</span><select data-iq="${k}"><option value="" ${(pref.iqm||{})[k]==null?'selected':''}>تلقائي (${iqDef(k,curRam)} دقيقة)</option>${[5,10,15,20,25,30,35,40,45].map(n=>`<option value="${n}" ${(pref.iqm||{})[k]==n?'selected':''}>${n} دقيقة</option>`).join('')}</select></div>
   </div>`;
   return h+'</div>'}).join('');
 }
@@ -496,7 +503,7 @@ $('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
  else return;
  save();compute()});
 $('list').addEventListener('change',e=>{const d=e.target.dataset;
- if(d.iq){pref.iqm={...(pref.iqm||{}),[d.iq]:+e.target.value}}
+ if(d.iq){const m={...(pref.iqm||{})};if(e.target.value==='')delete m[d.iq];else m[d.iq]=+e.target.value;pref.iqm=m}
  else if(d.snd){pref.snd={...(pref.snd||{}),[d.snd]:e.target.value}}
  else return;
  save();drawRows();nativeSchedule()});
