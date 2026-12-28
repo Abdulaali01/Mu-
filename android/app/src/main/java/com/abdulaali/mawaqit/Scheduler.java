@@ -7,6 +7,9 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationManager;
 import android.icu.util.IslamicCalendar;
 import android.icu.util.ULocale;
 import android.media.AudioAttributes;
@@ -121,6 +124,31 @@ public class Scheduler {
         return best;
     }
 
+    /** التحديث التلقائي: إذا تغيّر مكانك والتطبيق مقفل، نحسب الأوقات على موقعك الجديد وتوقيت الجوال */
+    static void applyAutoLocation(Context c, JSONObject cfg) {
+        try {
+            if (!cfg.optBoolean("auto")) return;
+            if (c.checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED
+                    && c.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+            LocationManager lm = c.getSystemService(LocationManager.class);
+            Location best = null;
+            for (String p : lm.getProviders(true)) {
+                Location l = lm.getLastKnownLocation(p);
+                if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+            }
+            if (best == null || System.currentTimeMillis() - best.getTime() > 6 * 3600 * 1000L) return;
+            float[] d = new float[1];
+            Location.distanceBetween(cfg.getDouble("lat"), cfg.getDouble("lng"), best.getLatitude(), best.getLongitude(), d);
+            if (d[0] < 15000) return; // نفس المدينة
+            cfg.put("lat", best.getLatitude()).put("lng", best.getLongitude());
+            cfg.put("zone", ZoneId.systemDefault().getId());
+            float[] dm = new float[1];
+            Location.distanceBetween(21.4225, 39.8262, best.getLatitude(), best.getLongitude(), dm);
+            cfg.put("makkah", dm[0] < 15000);
+            cfg.put("place", dm[0] < 15000 ? "حسب توقيت مكة المكرمة" : "حسب موقعك الحالي");
+        } catch (Exception ignored) { }
+    }
+
     static String pick(JSONObject snd, String k, String def) {
         String v = snd == null ? "" : snd.optString(k, "");
         return v.isEmpty() ? def : v;
@@ -135,6 +163,7 @@ public class Scheduler {
             if (s == null) return;
             JSONObject cfg = new JSONObject(s);
             if (!cfg.optBoolean("enabled")) return;
+            applyAutoLocation(c, cfg);
             Object[] e = nextEvent(cfg, System.currentTimeMillis());
             if (e == null) return;
             long at = (Long) e[0];

@@ -171,6 +171,8 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
 .tune>.iqsw:first-child{border:0;margin:0;padding:0}
 .iqsw input{width:24px;height:24px;accent-color:var(--hero);flex:none}
 .iqsw small{display:block;color:var(--mute);font-size:13px}
+.autosw{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:#f4efe2;cursor:pointer}
+.autosw input{width:22px;height:22px;accent-color:#d9a441;flex:none}
 .gps{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-top:8px;border-radius:12px;border:0;background:var(--acc);color:var(--accInk);font-weight:800}
 .row{flex-wrap:wrap}
 .row .n{border:0;background:none;text-align:start;padding:0;color:inherit;font:inherit;font-size:18px;font-weight:700;min-height:44px}
@@ -235,6 +237,7 @@ main{max-width:560px;margin:-14px auto 0;padding:0 16px 40px}
    <div class="crumbs" id="crumbs"></div>
    <input id="q" type="search" placeholder="ابحث عن دولة…" autocomplete="off">
    <button class="gps" id="gps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span id="gpsTxt">استخدم موقعي الحالي</span></button>
+   <label class="autosw"><input type="checkbox" id="autoLoc"><span>تحديث المدينة تلقائياً حسب مكاني — مثل ساعة الجوال</span></label>
   </div>
   <div class="res" id="res"></div>
  </div>
@@ -351,7 +354,7 @@ function locLabels(){
  const stAr=loc.stName?(AR_STATE[loc.cc]?.[loc.st]||loc.stName):'';
  const main=loc.level==='country'?cName(loc.cc):(cityAr||loc.name);
  const sub=[loc.level==='city'&&!cityAr?'':'',stAr&&loc.level!=='state'?stAr:'',cName(loc.cc)].filter(Boolean).join('، ');
- $('locName').textContent=main;$('locSub').textContent=sub+(cityAr&&loc.level!=='country'?' · '+loc.name:'');
+ $('locName').textContent=main;$('locSub').textContent=(pref.auto?'تلقائي · ':'')+sub+(cityAr&&loc.level!=='country'?' · '+loc.name:'');
 }
 
 function compute(){
@@ -458,7 +461,7 @@ function nativeSchedule(){
   const M=METHODS[curMk],adj={},iqm={},off={};
   for(const k of PRAY){adj[k]=ADJ(k);iqm[k]=IQM(k);off[k]=!!(pref.off||{})[k]}
   const cfg={enabled:!!pref.alarm,lat:loc.lat,lng:loc.lng,zone,fajr:M[1],isha:typeof M[2]==='string'?null:M[2],ishaMin:typeof M[2]==='string'?parseFloat(M[2]):0,
-   maghrib:M[3]||null,uq:curMk==='UQ',asr:curAf,adj,off,pre:+(pref.pre||0),iq:!!pref.iq,iqm,makkah:isMakkah(),place:placeTxt(),snd:Object.fromEntries([...PRAY,'iqama'].map(k=>[k,sndRef(k)||'']))};
+   maghrib:M[3]||null,uq:curMk==='UQ',asr:curAf,adj,off,pre:+(pref.pre||0),iq:!!pref.iq,iqm,makkah:isMakkah(),place:placeTxt(),auto:!!pref.auto,snd:Object.fromEntries([...PRAY,'iqama'].map(k=>[k,sndRef(k)||'']))};
   (NATIVE.configure||NATIVE.schedule).call(NATIVE,JSON.stringify(cfg));
  }catch(e){}
 }
@@ -555,11 +558,12 @@ $('catList').addEventListener('click',async e=>{const b=e.target.closest('button
 });
 window.onSoundSaved=async(id,ok,f)=>{busy.delete(f);$('libMsg').textContent=ok?'تم التنزيل ✓ — اضغط اسم أي صلاة فوق واختره لها.':'تعذّر التنزيل — تأكد من الإنترنت وجرّب مرة ثانية';await loadLib()};
 loadLib();
+const PERMS_AUTO=['bgloc','موقعي طوال الوقت','عشان التنبيه يتبع مدينتك حتى والتطبيق مقفل'];
 const PERMS=[['notif','الإشعارات','عشان يطلع التنبيه ويشتغل الصوت'],['exact','المنبّه في وقته بالضبط','عشان التنبيه ما يتأخر'],['full','الظهور على شاشة القفل','تشتغل الشاشة ويطلع التنبيه وهي مقفلة'],['battery','العمل في الخلفية','عشان الجوال ما يوقف التطبيق وهو مقفل']];
 function drawPerms(){
  if(!NATIVE)return;
  let st={};try{st=JSON.parse(NATIVE.status())}catch(e){}
- $('permList').innerHTML=PERMS.map(([k,t,d])=>`<div class="prow"><span><b>${t}</b><small>${d}</small></span>${st[k]?'<i class="ok">✓ مفعّل</i>':`<button data-perm="${k}">تفعيل</button>`}</div>`).join('');
+ $('permList').innerHTML=(pref.auto?[...PERMS,PERMS_AUTO]:PERMS).map(([k,t,d])=>`<div class="prow"><span><b>${t}</b><small>${d}</small></span>${st[k]?'<i class="ok">✓ مفعّل</i>':`<button data-perm="${k}">تفعيل</button>`}</div>`).join('');
 }
 if(NATIVE){
  $('perms').hidden=false;$('webNote').hidden=true;drawPerms();
@@ -624,7 +628,18 @@ async function draw(){
 
 let WORLD=null,worldP=null;
 const loadWorld=()=>worldP||(worldP=getJSON('data/world.json').then(w=>{w.n=w.c.map(c=>[norm(c[0]),norm(c[1])]);WORLD=w;return w}).catch(e=>{worldP=null;throw e}));
-function choose(n){loc=n;save();closeSheet();compute()}
+function choose(n,auto){loc=n;if(!auto&&pref.auto){pref.auto=false;$('autoLoc').checked=false}save();if(!auto)closeSheet();compute()}
+// ===== تحديث المدينة تلقائياً =====
+function nearestCity(lat,lng){let b=null;for(const c of WORLD.c){const dd=dist(lat,lng,c[3],c[4]);if(!b||dd<b.d)b={d:dd,c}}const c=b.c;return{cc:c[2],level:'city',name:c[1],ar:c[0],lat,lng,tz:WORLD.tz[c[6]],auto:1}}
+let autoBusy=false;
+function autoLocate(){
+ if(!pref.auto||autoBusy||!navigator.geolocation)return;autoBusy=true;
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  try{await loadWorld();const n=nearestCity(pos.coords.latitude,pos.coords.longitude);
+   const moved=n.name!==loc.name||n.cc!==loc.cc||dist(n.lat,n.lng,loc.lat,loc.lng)>0.002;
+   if(moved)choose(n,true);
+  }catch(e){}autoBusy=false},()=>{autoBusy=false},{enableHighAccuracy:false,timeout:20000,maximumAge:300000});
+}
 // ===== موقعي الحالي =====
 const dist=(a,b,c,d)=>{const x=(d-b)*Math.cos((a+c)/2*Math.PI/180),y=c-a;return x*x+y*y};
 $('gps').onclick=()=>{
@@ -636,9 +651,8 @@ $('gps').onclick=()=>{
  const gotPos=async pos=>{
   const lat=pos.coords.latitude,lng=pos.coords.longitude;
   try{await loadWorld()}catch(e){t.textContent='تعذّر تحميل المدن، جرّب مرة ثانية';return}
-  let b=null;for(const c of WORLD.c){const dd=dist(lat,lng,c[3],c[4]);if(!b||dd<b.d)b={d:dd,c}}
   t.textContent='استخدم موقعي الحالي';
-  const c=b.c;choose({cc:c[2],level:'city',name:c[1],ar:c[0],lat,lng,tz:WORLD.tz[c[6]]});
+  const n=nearestCity(lat,lng);choose(n,true);closeSheet();
  };
  navigator.geolocation.getCurrentPosition(gotPos,err=>{if(err.code!==1&&!$('gps').dataset.retry){$('gps').dataset.retry=1;t.textContent='جاري تحديد موقعك بالـ GPS…';navigator.geolocation.getCurrentPosition(gotPos,err2,{enableHighAccuracy:true,timeout:25000,maximumAge:0});return}err2(err)},{enableHighAccuracy:false,timeout:12000,maximumAge:600000});
 };
@@ -669,6 +683,11 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&$('sheet').classList.contain
  for(const c of COUNTRIES)byCode[c[0]]=c;
  if(!loc.level){loc.level='city';loc.stName='Makkah'}
  compute();setInterval(tick,1000);
+ if(pref.auto===undefined){pref.auto=true;save()}
+ $('autoLoc').checked=!!pref.auto;
+ $('autoLoc').onchange=e=>{pref.auto=e.target.checked;save();locLabels();drawPerms&&drawPerms();nativeSchedule();if(pref.auto){autoLocate();closeSheet()}};
+ autoLocate();setInterval(autoLocate,10*60*1000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoLocate()});
 })();
 }
 </script>

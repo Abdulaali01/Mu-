@@ -182,7 +182,8 @@ public class MainActivity extends Activity {
             boolean exact = Build.VERSION.SDK_INT < 31 || getSystemService(AlarmManager.class).canScheduleExactAlarms();
             boolean full = Build.VERSION.SDK_INT < 34 || getSystemService(NotificationManager.class).canUseFullScreenIntent();
             boolean battery = getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
-            return "{\"notif\":" + notif + ",\"exact\":" + exact + ",\"full\":" + full + ",\"battery\":" + battery + "}";
+            boolean bgloc = checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            return "{\"notif\":" + notif + ",\"exact\":" + exact + ",\"full\":" + full + ",\"battery\":" + battery + ",\"bgloc\":" + bgloc + "}";
         }
 
         @JavascriptInterface
@@ -192,6 +193,14 @@ public class MainActivity extends Activity {
                     Intent i;
                     String pkg = getPackageName();
                     switch (which) {
+                        case "bgloc":
+                            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                                    && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 3);
+                                return;
+                            }
+                            requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 4);
+                            return;
                         case "battery":
                             i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + pkg));
                             break;
